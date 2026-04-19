@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Kolo života</title>
+
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #f7f6f2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  svg {
+    width: 90vmin;
+    height: 90vmin;
+  }
+
+  .segment {
+    fill: transparent;
+    stroke: #d6d2c4;
+    stroke-width: 1;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .segment:hover {
+    opacity: 0.7;
+  }
+
+  .grid {
+    fill: none;
+    stroke: #ddd7c8;
+    stroke-dasharray: 3 6;
+  }
+
+  .axis {
+    stroke: #cfc8b8;
+    stroke-width: 1;
+  }
+
+  .label {
+    font-size: 13px;
+    fill: #444;
+  }
+
+  .number {
+    font-size: 12px;
+    fill: #b59b4a;
+  }
+</style>
+
+</head>
+
+<body>
+
+<svg viewBox="-420 -420 840 840" id="wheel"></svg>
+
+<script>
+const categories = [
+  "Rodina a přátelé",
+  "Partnerství",
+  "Volný čas",
+  "Zdraví",
+  "Finance",
+  "Osobní růst",
+  "Prostředí",
+  "Kariéra"
+];
+
+const colors = [
+  "#7aa874",
+  "#c97b84",
+  "#e6b566",
+  "#6fa8a8",
+  "#d4a373",
+  "#9c89b8",
+  "#a3b18a",
+  "#588157"
+];
+
+const svg = document.getElementById("wheel");
+
+const maxR = 300;
+const levels = 10;
+const step = maxR / levels;
+const angleStep = (2 * Math.PI) / categories.length;
+
+function polar(r, angle) {
+  return {
+    x: r * Math.cos(angle),
+    y: r * Math.sin(angle)
+  };
+}
+
+function createArcSegment(r1, r2, a1, a2) {
+  const p1 = polar(r1, a1);
+  const p2 = polar(r2, a1);
+  const p3 = polar(r2, a2);
+  const p4 = polar(r1, a2);
+
+  const largeArc = (a2 - a1) > Math.PI ? 1 : 0;
+
+  return `
+    M ${p1.x} ${p1.y}
+    L ${p2.x} ${p2.y}
+    A ${r2} ${r2} 0 ${largeArc} 1 ${p3.x} ${p3.y}
+    L ${p4.x} ${p4.y}
+    A ${r1} ${r1} 0 ${largeArc} 0 ${p1.x} ${p1.y}
+    Z
+  `;
+}
+
+// GRID
+for (let i = 1; i <= levels; i++) {
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("r", i * step);
+  c.setAttribute("class", "grid");
+  svg.appendChild(c);
+}
+
+// OSY
+for (let i = 0; i < categories.length; i++) {
+  const angle = i * angleStep - Math.PI/2;
+  const end = polar(maxR, angle);
+
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("x1", 0);
+  line.setAttribute("y1", 0);
+  line.setAttribute("x2", end.x);
+  line.setAttribute("y2", end.y);
+  line.setAttribute("class", "axis");
+
+  svg.appendChild(line);
+}
+
+// SEGMENTY
+const segments = [];
+
+for (let i = 0; i < categories.length; i++) {
+  segments[i] = [];
+
+  const a1 = i * angleStep - Math.PI/2;
+  const a2 = a1 + angleStep;
+
+  for (let l = 0; l < levels; l++) {
+    const r1 = l * step;
+    const r2 = (l + 1) * step;
+
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", createArcSegment(r1, r2, a1, a2));
+    path.setAttribute("class", "segment");
+
+    segments[i].push(path);
+
+    path.addEventListener("click", function() {
+      const isFilled = segments[i][l].style.fill !== "";
+
+      if (!isFilled) {
+        for (let j = 0; j <= l; j++) {
+          segments[i][j].style.fill = colors[i];
+        }
+      } else {
+        for (let j = l; j < levels; j++) {
+          segments[i][j].style.fill = "";
+        }
+      }
+    });
+
+    svg.appendChild(path);
+  }
+
+  // POPISKY
+  const mid = a1 + angleStep / 2;
+  const pos = polar(maxR + 75, mid);
+
+  const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  text.setAttribute("x", pos.x);
+  text.setAttribute("y", pos.y);
+  text.setAttribute("class", "label");
+
+  if (pos.x > 20) {
+    text.setAttribute("text-anchor", "start");
+  } else if (pos.x < -20) {
+    text.setAttribute("text-anchor", "end");
+  } else {
+    text.setAttribute("text-anchor", "middle");
+  }
+
+  text.setAttribute("dominant-baseline", "middle");
+  text.textContent = categories[i];
+
+  svg.appendChild(text);
+}
+
+// ČÍSLA
+for (let i = 1; i <= levels; i++) {
+  const pos = polar(i * step, Math.PI);
+
+  const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  t.setAttribute("x", pos.x - 10);
+  t.setAttribute("y", pos.y + 4);
+  t.setAttribute("class", "number");
+  t.textContent = i;
+
+  svg.appendChild(t);
+}
+</script>
+
+</body>
+</html>
